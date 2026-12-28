@@ -1,0 +1,29 @@
+name: RetroBit Life CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate-bundle:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify single-file HTML bundle and JS syntax
+        run: |
+          test -s index.html
+          grep -q "RetroBit Life" index.html
+          node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync("index.html", "utf8");
+            const scripts = [...html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)];
+            if (scripts.length === 0) { console.error("No <script> block found"); process.exit(1); }
+            scripts.forEach((m, i) => {
+              const tmp = `/tmp/check_${i}.js`;
+              fs.writeFileSync(tmp, m[1]);
+              require("child_process").execFileSync("node", ["--check", tmp], { stdio: "inherit" });
+            });
+            console.log("RetroBit Life bundle verified (" + scripts.length + " script block).");
+          '
